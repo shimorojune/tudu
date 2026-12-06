@@ -1,24 +1,25 @@
-# Production, as deployed by Dokploy (project Tudu, environment production, service tudu-production-app), with the
-# domains tudu.ezdev.net (web) and api.tudu.ezdev.net (api). The Production: release workflow builds the images on
-# GitHub's arm64 runner, pushes them to GHCR (public packages) and deploys this file (.github/workflows/release.yml);
+# Production, as deployed by Dokploy (admin.rraj.dev, project Tudu, environment production,
+# service tudu-production-app), with the domains app.dotudu.com (web), api.dotudu.com (api) and mcp.dotudu.com (mcp). The Production: release workflow builds the images on
+# GitHub's amd64 runner, pushes them to GHCR (public packages) and deploys this file (.github/workflows/release.yml);
 # every deploy pulls the moving `production` tag. Each ${VAR} comes from Dokploy's env, which references Infisical
 # through Dokploy's vault provider (docs/release.md step 3): change a secret in Infisical, then Deploy.
 services:
   api:
     image: ghcr.io/shimorojune/tudu-api:production
     pull_policy: always
+    mem_limit: 512m
     environment:
       NODE_ENV: production
       PORT: '3456'
       DATABASE_URL: ${DATABASE_URL}
       AUTH_SECRET: ${AUTH_SECRET}
-      BASE_URL: https://api.tudu.ezdev.net
+      BASE_URL: https://api.dotudu.com
       # The MCP server below (AI access): OAuth tokens are issued for it alone, and Settings shows it.
-      MCP_URL: https://mcp.tudu.ezdev.net/mcp
-      CORS_ORIGINS: https://tudu.ezdev.net
+      MCP_URL: https://mcp.dotudu.com/mcp
+      CORS_ORIGINS: https://app.dotudu.com
       EMAIL_TRANSPORT: resend
       RESEND_API_KEY: ${RESEND_API_KEY}
-      EMAIL_FROM: Tudu <sign-in@mail.tudu.ezdev.net>
+      EMAIL_FROM: Tudu <auth@mail.dotudu.com>
       # Send feedback mails each report here (a plain value in Dokploy's environment); empty saves reports without mail.
       FEEDBACK_TO: ${FEEDBACK_TO:-}
       # Each report also becomes a public issue with this fine-grained token; empty means email only.
@@ -38,18 +39,38 @@ services:
   web:
     image: ghcr.io/shimorojune/tudu-web:production
     pull_policy: always
+    mem_limit: 128m
+    # dotudu.com and www.dotudu.com send people to the app until there is a landing page. Dokploy's own domain
+    # (app.dotudu.com) is added in its Domains tab; this extra router only redirects.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.tudu-apex.rule=Host(`dotudu.com`) || Host(`www.dotudu.com`)
+      - traefik.http.routers.tudu-apex.entrypoints=websecure
+      - traefik.http.routers.tudu-apex.tls.certresolver=letsencrypt
+      - traefik.http.routers.tudu-apex.middlewares=tudu-apex-redirect
+      - traefik.http.routers.tudu-apex.service=tudu-apex
+      - traefik.http.routers.tudu-apex-http.rule=Host(`dotudu.com`) || Host(`www.dotudu.com`)
+      - traefik.http.routers.tudu-apex-http.entrypoints=web
+      - traefik.http.routers.tudu-apex-http.middlewares=tudu-apex-redirect
+      - traefik.http.routers.tudu-apex-http.service=tudu-apex
+      - traefik.http.middlewares.tudu-apex-redirect.redirectregex.regex=^https?://(www\.)?dotudu\.com/(.*)
+      - traefik.http.middlewares.tudu-apex-redirect.redirectregex.replacement=https://app.dotudu.com/$${2}
+      - traefik.http.middlewares.tudu-apex-redirect.redirectregex.permanent=true
+      - traefik.http.services.tudu-apex.loadbalancer.server.port=80
     networks:
       - dokploy-network
     restart: unless-stopped
-  # Tudu's MCP server (apps/mcp), at https://mcp.tudu.ezdev.net. It keeps no data and calls the API by its public
+  # Tudu's MCP server (apps/mcp), at https://mcp.dotudu.com. It keeps no data and calls the API by its public
   # address with each caller's own key or app token.
   mcp:
     image: ghcr.io/shimorojune/tudu-mcp:production
     pull_policy: always
+    mem_limit: 256m
     environment:
-      TUDU_API_URL: https://api.tudu.ezdev.net
-      TUDU_ISSUER: https://api.tudu.ezdev.net/api/auth
-      MCP_URL: https://mcp.tudu.ezdev.net/mcp
+      TUDU_API_URL: https://api.dotudu.com
+      TUDU_ISSUER: https://api.dotudu.com/api/auth
+      MCP_URL: https://mcp.dotudu.com/mcp
       TUDU_TIME_ZONE: ${TUDU_TIME_ZONE:-Asia/Kolkata}
     networks:
       - dokploy-network

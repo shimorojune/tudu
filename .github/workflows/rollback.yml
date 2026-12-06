@@ -70,8 +70,8 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
       options: --ipc=host
     env:
-      WEB: ${{ inputs.target == 'production' && 'https://tudu.ezdev.net' || 'https://staging.tudu.ezdev.net' }}
-      API: ${{ inputs.target == 'production' && 'https://api.tudu.ezdev.net' || 'https://api.staging.tudu.ezdev.net' }}
+      WEB: ${{ inputs.target == 'production' && 'https://app.dotudu.com' || 'https://app.staging.dotudu.com' }}
+      API: ${{ inputs.target == 'production' && 'https://api.dotudu.com' || 'https://api.staging.dotudu.com' }}
     steps:
       - uses: actions/checkout@v4
       - name: Deploy through Dokploy

@@ -183,7 +183,7 @@ describe('the public GitHub issue', () => {
   });
 
   it('C19-U18 a shown screenshot sits under the words and before the details, as an image', () => {
-    const url = 'https://api.tudu.ezdev.net/api/feedback/shots/0f3c2a1b/sig';
+    const url = 'https://api.dotudu.com/api/feedback/shots/0f3c2a1b/sig';
     const body = issueBody({ kind: 'bug', text: 'It broke.', details, ref: '0f3c2a1b', shot: url });
     expect(body.startsWith(`It broke.\n\n**Screenshot**\n\n![Screenshot](${url})\n\n---\n`)).toBe(true);
     expect(body.indexOf('![Screenshot]')).toBeLessThan(body.indexOf('- App:'));

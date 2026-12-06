@@ -19,7 +19,7 @@ const schema = z.object({
   /** `resend` sends real mail; `outbox` keeps it in memory for tests and local work. */
   EMAIL_TRANSPORT: z.enum(['resend', 'outbox']).default('outbox'),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default('Tudu <sign-in@mail.tudu.ezdev.net>'),
+  EMAIL_FROM: z.string().default('Tudu <auth@mail.dotudu.com>'),
   /** Where Send feedback mails each report (chunk 19). Left out, reports are saved but not mailed. */
   FEEDBACK_TO: z.preprocess((v) => (v === '' ? undefined : v), z.string().email().optional()),
   /**

@@ -2,7 +2,7 @@
 
 The Production: release workflow (`.github/workflows/release.yml`) does the release itself: the version and changelog from the
 conventional commits (semantic-release, tag `tudu-X.Y.Z`), Tudu for macOS built against production and signed for
-the updater, the production images built for arm64 on GitHub's runner and pushed to GHCR, the deploy of
+the updater, the production images built for amd64 on GitHub's runner and pushed to GHCR, the deploy of
 `infra/production/compose.yaml` (Dokploy pulls the images), a smoke
 test against production, then the GitHub release published (only then does the update feed offer it).
 
@@ -18,10 +18,12 @@ in the notes; the workflow stops instead. Check with `git ls-remote --tags origi
 
 ### 2. Dokploy: production's database and storage
 
-In Dokploy (project Tudu, environment production), the compose expects two internal services:
+Tudu runs on the Dokploy at https://admin.rraj.dev (since Dec 2026; docs/plans/move-to-own-dokploy.md). In it
+(project Tudu, environment production), the compose expects two internal services:
 
-- **Postgres** `tudu-production-postgres` (Postgres 17: the 18 image refuses Dokploy's data path, as on staging). Create › Database › PostgreSQL, App name
-  `tudu-production-postgres`, a database `tudu`, a generated password. No external port. Deploy.
+- **Postgres** `tudu-production-postgres`, image `pgvector/pgvector:pg17` (Postgres 17: the 18 image refuses
+  Dokploy's data path). Create › Database › PostgreSQL, App name `tudu-production-postgres`, a database `tudu`,
+  a generated password. No external port. Deploy. Backups: daily to the R2 destination, 14 kept.
 - **Object storage** `tudu-production-minio` (RustFS/MinIO, S3 API on 9000), as staging's `tudu-staging-minio`
   is set up: same image, App name `tudu-production-minio`, on `dokploy-network`, no public domain. Create the bucket
   `tudu` and an access key pair.
@@ -37,25 +39,25 @@ Project Tudu › environment production › Create Service › Compose.
 2. Turn **Autodeploy off** (the workflow deploys; a second build would race it).
 3. **Environment** tab (the rest is in the compose file). Secret values are never pasted here: they live in
    Infisical and the tab references them through Dokploy's vault provider, which reads Infisical when it deploys.
-   In Infisical they sit in project **Tudu**, folder `/app`, one environment per deployment: **Production** (Dokploy
-   vault `tudu-app-prod`) and **Staging** (the vault that `tudu-staging-app` references), each with the same seven keys.
+   In Infisical they sit in project **Tudu**, folder `/app-rraj`, one environment per deployment: **Production**
+   (Dokploy vault `tudu-app-prod-rraj`) and **Staging** (vault `tudu-app-staging-rraj`), each with the same seven
+   keys. (Folder `/app` holds the old eGain-hosted stack's values; leave it alone.)
 
    ```
-   DATABASE_URL=${{vault.tudu-app-prod.DATABASE_URL}}
-   AUTH_SECRET=${{vault.tudu-app-prod.AUTH_SECRET}}
-   RESEND_API_KEY=${{vault.tudu-app-prod.RESEND_API_KEY}}
+   DATABASE_URL=${{vault.tudu-app-prod-rraj.DATABASE_URL}}
+   AUTH_SECRET=${{vault.tudu-app-prod-rraj.AUTH_SECRET}}
+   RESEND_API_KEY=${{vault.tudu-app-prod-rraj.RESEND_API_KEY}}
    FEEDBACK_TO=<where feedback reports go, or leave empty; a plain value, not a secret>
-   FEEDBACK_GITHUB_TOKEN=${{vault.tudu-app-prod.FEEDBACK_GITHUB_TOKEN}}
-   S3_ACCESS_KEY_ID=${{vault.tudu-app-prod.S3_ACCESS_KEY_ID}}
-   S3_SECRET_ACCESS_KEY=${{vault.tudu-app-prod.S3_SECRET_ACCESS_KEY}}
-   UPDATES_GITHUB_TOKEN=${{vault.tudu-app-prod.UPDATES_GITHUB_TOKEN}}
+   FEEDBACK_GITHUB_TOKEN=${{vault.tudu-app-prod-rraj.FEEDBACK_GITHUB_TOKEN}}
+   S3_ACCESS_KEY_ID=${{vault.tudu-app-prod-rraj.S3_ACCESS_KEY_ID}}
+   S3_SECRET_ACCESS_KEY=${{vault.tudu-app-prod-rraj.S3_SECRET_ACCESS_KEY}}
+   UPDATES_GITHUB_TOKEN=${{vault.tudu-app-prod-rraj.UPDATES_GITHUB_TOKEN}}
    ```
 
    What goes in Infisical under each key:
-
    - `DATABASE_URL`: `postgresql://<user>:<password>@tudu-production-postgres:5432/tudu`
    - `AUTH_SECRET`: `openssl rand -base64 48`, not staging's
-   - `RESEND_API_KEY`: the Resend key (`mail.tudu.ezdev.net` is already verified)
+   - `RESEND_API_KEY`: the Resend key (the domain `mail.dotudu.com` must show Verified in Resend)
    - `FEEDBACK_GITHUB_TOKEN`: fine-grained, Issues: read and write on shimorojune/tudu only; empty = email only
    - `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: from step 2
    - `UPDATES_GITHUB_TOKEN`: fine-grained, Contents: read on shimorojune/tudu; staging's works
@@ -73,11 +75,13 @@ Project Tudu › environment production › Create Service › Compose.
    (for example `RESEND_API_KEY is needed for the resend transport`).
 
 4. **Domains** tab:
-   - `tudu.ezdev.net` → service `web`, port 80, HTTPS on, Let's Encrypt.
-   - `api.tudu.ezdev.net` → service `api`, port 3456, HTTPS on, Let's Encrypt.
+   - `app.dotudu.com` → service `web`, port 80, HTTPS on, Let's Encrypt.
+   - `api.dotudu.com` → service `api`, port 3456, HTTPS on, Let's Encrypt.
+   - `mcp.dotudu.com` → service `mcp`, port 3457, HTTPS on, Let's Encrypt.
 
-   If the old Tudu still holds either domain on another Dokploy service, remove the domain there first. The first
-   release starts from an empty database (decided 20 Oct).
+   `dotudu.com` and `www.dotudu.com` are not added here: the compose file's own Traefik labels on `web` redirect
+   them to `app.dotudu.com`. Staging is the same with `app.staging.`, `api.staging.` and `mcp.staging.dotudu.com`.
+   Both started from an empty database on the move to admin.rraj.dev (decided 6 Dec 2026).
 
 5. Copy the compose id from the URL (`.../compose/<id>`).
 
@@ -117,7 +121,10 @@ by hand once.
 
 ### 5. DNS
 
-`tudu.ezdev.net` and `api.tudu.ezdev.net` resolve to the Dokploy host (as `staging.` and `api.staging.` do).
+`dotudu.com` is on Cloudflare. `dotudu.com`, `www`, `app`, `api`, `mcp`, `app.staging`, `api.staging` and
+`mcp.staging` are `A` records (`www` a CNAME) to the Dokploy host `213.210.21.191`, **DNS only** (grey cloud), so
+Let's Encrypt issues the certificates and Cloudflare's proxy never cuts the live `/api/events` stream. Resend's
+records for `mail.dotudu.com` (sign-in mail comes from `auth@mail.dotudu.com`) sit in the same zone.
 
 ### 6. GitHub: public images on GHCR
 
@@ -193,7 +200,7 @@ doubt, re-run the failed jobs: the tag and the draft release are reused.
 ## Feedback screenshots
 
 A report's screenshot shows on its public GitHub issue only when the person switched "Show it on the public issue" on.
-The issue embeds `https://api.tudu.ezdev.net/api/feedback/shots/<ref>/<sig>`, where `<ref>` is the report's short
+The issue embeds `https://api.dotudu.com/api/feedback/shots/<ref>/<sig>`, where `<ref>` is the report's short
 reference (the one on the issue) and `<sig>` is signed with `AUTH_SECRET`. To take one down:
 
 1. Make the link 404 at once: on the production database run

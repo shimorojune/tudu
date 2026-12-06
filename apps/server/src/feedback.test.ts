@@ -896,7 +896,7 @@ describe('similar reports and +1 that one instead (#76)', () => {
     const [jira, drawing] = await seed(
       {
         title: 'I have two JIRA’s, but the count still shows 1. A new JIRA was…',
-        body: 'I have two JIRA’s, but the count still shows 1. A new JIRA was assigned to me.\n\n**Screenshot**\n\n![Screenshot](https://api.tudu.ezdev.net/api/feedback/shots/d4650a2d/x)\n\n---\n**Something’s wrong**, sent from the Tudu app.\n\n- App: Tudu 0.40.0 (production)\n\n<sub>Filed from the Tudu app · ref d4650a2d</sub>',
+        body: 'I have two JIRA’s, but the count still shows 1. A new JIRA was assigned to me.\n\n**Screenshot**\n\n![Screenshot](https://api.dotudu.com/api/feedback/shots/d4650a2d/x)\n\n---\n**Something’s wrong**, sent from the Tudu app.\n\n- App: Tudu 0.40.0 (production)\n\n<sub>Filed from the Tudu app · ref d4650a2d</sub>',
         state: 'closed',
         state_reason: 'completed',
       },
