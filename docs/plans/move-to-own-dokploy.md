@@ -7,14 +7,14 @@ Canvas step: not applicable (pure infrastructure, no visible change in the app).
 
 **Old: eGain Dokploy** (v0.30.10, AWS, `100.23.158.43`, arm64). Project `Tudu`:
 
-| Env        | Service                    | Kind / image                 | Data                         | Domains                                         |
-| ---------- | -------------------------- | ---------------------------- | ---------------------------- | ----------------------------------------------- |
-| production | `tudu-production-app`      | compose (raw), api/web/mcp   | none                         | `tudu.ezdev.net` → web:80, `api.tudu.ezdev.net` → api:3456 |
-| production | `tudu-production-postgres` | `pgvector/pgvector:pg17`     | volume ~70 MB                | none (internal)                                 |
-| production | `tudu-production-minio`    | compose (raw), S3 on 9000    | volume ~4 MB, bucket `tudu`  | none                                            |
-| staging    | `tudu-staging-app`         | compose (Git source)         | none                         | `staging.tudu.ezdev.net`, `api.staging.tudu.ezdev.net` |
-| staging    | `tudu-staging-postgres`    | Postgres 17                  | volume ~68 MB                | none                                            |
-| staging    | `tudu-staging-minio`       | compose (raw)                | volume ~0.1 MB               | none                                            |
+| Env        | Service                    | Kind / image               | Data                        | Domains                                                    |
+| ---------- | -------------------------- | -------------------------- | --------------------------- | ---------------------------------------------------------- |
+| production | `tudu-production-app`      | compose (raw), api/web/mcp | none                        | `tudu.ezdev.net` → web:80, `api.tudu.ezdev.net` → api:3456 |
+| production | `tudu-production-postgres` | `pgvector/pgvector:pg17`   | volume ~70 MB               | none (internal)                                            |
+| production | `tudu-production-minio`    | compose (raw), S3 on 9000  | volume ~4 MB, bucket `tudu` | none                                                       |
+| staging    | `tudu-staging-app`         | compose (Git source)       | none                        | `staging.tudu.ezdev.net`, `api.staging.tudu.ezdev.net`     |
+| staging    | `tudu-staging-postgres`    | Postgres 17                | volume ~68 MB               | none                                                       |
+| staging    | `tudu-staging-minio`       | compose (raw)              | volume ~0.1 MB              | none                                                       |
 
 - No Dokploy backups are configured for either database, and the old Dokploy has no backup destination. Today,
   production's only copy of its data is that one volume.
@@ -49,11 +49,11 @@ destination (Cloudflare R2, bucket `ganaka`).
 
 ## Open decision: which domain
 
-| Option | App changes | Installed Mac apps | Sign-ins |
-| --- | --- | --- | --- |
-| **A. Keep `*.tudu.ezdev.net`** (Rohit still controls the Route 53 zone) | none | keep updating | kept |
-| **B. Move to `*.tudu.rraj.dev`, old names bridged** | track.rs, tauri confs, workflows, composes, CORS, Resend domain | one more update from the old name, then the new one | everyone signs in once; MCP clients re-authorise (issuer changes) |
-| **C. Move to rraj.dev, ezdev.net goes away** | as B | must be reinstalled by hand (updater URL is baked in) | as B |
+| Option                                                                  | App changes                                                     | Installed Mac apps                                    | Sign-ins                                                          |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| **A. Keep `*.tudu.ezdev.net`** (Rohit still controls the Route 53 zone) | none                                                            | keep updating                                         | kept                                                              |
+| **B. Move to `*.tudu.rraj.dev`, old names bridged**                     | track.rs, tauri confs, workflows, composes, CORS, Resend domain | one more update from the old name, then the new one   | everyone signs in once; MCP clients re-authorise (issuer changes) |
+| **C. Move to rraj.dev, ezdev.net goes away**                            | as B                                                            | must be reinstalled by hand (updater URL is baked in) | as B                                                              |
 
 The Mac app's bundle id (`net.ezdev.tudu`) stays in every option: changing it makes a different app with empty
 local data and breaks the updater.
@@ -139,23 +139,23 @@ Infisical, anything that shows a secret). Nothing is deleted on either server.
 
 New or updated:
 
-| ID     | Kind       | Scenario |
-| ------ | ---------- | -------- |
-| C01-U32 | unit (scripts/deploy-runners.mjs check) | Every image build in deploy-staging.yml and release.yml publishes both `linux/amd64` and `linux/arm64` (manifest merge job present, both platform jobs present). |
-| C01-U33 | unit | A release rehearsal builds both architectures and pushes nothing. |
-| MIG-01 | CI (Deploy staging, after merge) | Staging deploy on the old arm64 host still green with the multi-arch tags. |
-| MIG-02 | manual, C | `docker manifest inspect ghcr.io/shimorojune/tudu-api:staging` lists amd64 and arm64. |
-| MIG-03 | manual, C | New staging on the temporary hostname: wait-ready + smoke (`packages/e2e` smoke project) green. |
-| MIG-04 | manual, C | After restore: per-table row counts in the new database equal the dump's (`pg_restore -l` + `count(*)`), `vector` extension present, `drizzle` migration table at the latest id. |
-| MIG-05 | manual, C | MinIO bucket object count and total size equal old vs new. |
-| MIG-06 | CI (Deploy staging) | First Deploy staging with the new `DOKPLOY_*` secrets deploys to admin.rraj.dev and passes smoke. |
-| MIG-07 | manual, C | After prod cutover: `https://api.tudu.ezdev.net/updates/latest.json` returns the current release version and resolves to `213.210.21.191`. |
-| MIG-08 | manual, R | Installed Tudu for Mac stays signed in, shows existing tasks and notes, and "Check now" finds no error. |
-| MIG-09 | manual, R | Sign-in code mail arrives (Resend still works from the new host). |
-| MIG-10 | manual, C | An existing feedback screenshot link on a GitHub issue still loads (AUTH_SECRET carried over, storage copied). |
-| MIG-11 | manual, C | `https://mcp.tudu.ezdev.net/mcp` answers the MCP handshake / OAuth metadata. |
-| MIG-12 | manual, C | Dokploy backup of the new production Postgres runs and the file lands in R2, non-empty. |
-| MIG-13 | manual, R | Rollback drill on staging: DNS back + old compose started serves the old staging again. |
-| MIG-14 | CI (Production: release) | The next real release deploys to the new host and passes its smoke test. |
+| ID      | Kind                                    | Scenario                                                                                                                                                                         |
+| ------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C01-U32 | unit (scripts/deploy-runners.mjs check) | Every image build in deploy-staging.yml and release.yml publishes both `linux/amd64` and `linux/arm64` (manifest merge job present, both platform jobs present).                 |
+| C01-U33 | unit                                    | A release rehearsal builds both architectures and pushes nothing.                                                                                                                |
+| MIG-01  | CI (Deploy staging, after merge)        | Staging deploy on the old arm64 host still green with the multi-arch tags.                                                                                                       |
+| MIG-02  | manual, C                               | `docker manifest inspect ghcr.io/shimorojune/tudu-api:staging` lists amd64 and arm64.                                                                                            |
+| MIG-03  | manual, C                               | New staging on the temporary hostname: wait-ready + smoke (`packages/e2e` smoke project) green.                                                                                  |
+| MIG-04  | manual, C                               | After restore: per-table row counts in the new database equal the dump's (`pg_restore -l` + `count(*)`), `vector` extension present, `drizzle` migration table at the latest id. |
+| MIG-05  | manual, C                               | MinIO bucket object count and total size equal old vs new.                                                                                                                       |
+| MIG-06  | CI (Deploy staging)                     | First Deploy staging with the new `DOKPLOY_*` secrets deploys to admin.rraj.dev and passes smoke.                                                                                |
+| MIG-07  | manual, C                               | After prod cutover: `https://api.tudu.ezdev.net/updates/latest.json` returns the current release version and resolves to `213.210.21.191`.                                       |
+| MIG-08  | manual, R                               | Installed Tudu for Mac stays signed in, shows existing tasks and notes, and "Check now" finds no error.                                                                          |
+| MIG-09  | manual, R                               | Sign-in code mail arrives (Resend still works from the new host).                                                                                                                |
+| MIG-10  | manual, C                               | An existing feedback screenshot link on a GitHub issue still loads (AUTH_SECRET carried over, storage copied).                                                                   |
+| MIG-11  | manual, C                               | `https://mcp.tudu.ezdev.net/mcp` answers the MCP handshake / OAuth metadata.                                                                                                     |
+| MIG-12  | manual, C                               | Dokploy backup of the new production Postgres runs and the file lands in R2, non-empty.                                                                                          |
+| MIG-13  | manual, R                               | Rollback drill on staging: DNS back + old compose started serves the old staging again.                                                                                          |
+| MIG-14  | CI (Production: release)                | The next real release deploys to the new host and passes its smoke test.                                                                                                         |
 
 All automated tests run in CI, not on Rohit's Mac.
