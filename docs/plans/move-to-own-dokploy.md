@@ -71,11 +71,10 @@ Rohit bought `dotudu.com` (Cloudflare DNS). Tudu moves to it together with the h
 since it belongs to the old origin. Outbox items not yet synced at cutover are lost, so cutover happens with the app
 stopped (writes already flushed).
 
-**Installed Mac apps:** their update URL (`api.tudu.ezdev.net/updates/latest.json`) is built in. As long as
-`api.tudu.ezdev.net` (and `api.staging.`) keep resolving to the new server for a few weeks, they pick up the first
-dotudu.com release by themselves. The old web names redirect to the new ones; an old app shows a blocked page until
-it updates (Check now in Settings fixes it at once). If ezdev.net cannot be kept, each Mac app is reinstalled by hand
-once.
+**Installed Mac apps:** their update URL (`api.tudu.ezdev.net/updates/latest.json`) is built in, and `ezdev.net`
+belongs to eGain, so there is no bridge (decided 6 Dec). Each installed Tudu and Tudu Staging is reinstalled by hand
+once from the first dotudu.com release; after that the updater works as before. Old links (`tudu.ezdev.net/...`)
+stop working at cutover.
 
 ## Steps
 
@@ -123,26 +122,23 @@ only change at the very end.
     4. **R** Infisical `tudu-ci` prod `/dokploy`: new URL, key, compose id. **C** merges PR B (Rohit's ok) and
        **R** runs Production: release (rehearse, then real). It deploys to the new host on dotudu.com, smoke-tests and
        publishes the Mac app that points at dotudu.com.
-    5. **R** Route 53: `api.tudu.ezdev.net` and `api.staging.tudu.ezdev.net` → `213.210.21.191` (bridge for the
-       updater); `tudu.` and `staging.tudu.ezdev.net` → same IP. **C** adds those four names on the new composes:
-       the two API names serve the API, the two web names redirect to dotudu.com.
-    6. **C** checks: `updates/latest.json` on both old and new API names returns the new version; old web names
-       redirect; an existing feedback screenshot link (rewritten to the new host) loads.
-11. **R** updates his Mac app (Check now), signs in again, and re-adds any MCP clients.
+    5. **C** checks: `https://api.dotudu.com/updates/latest.json` returns the new version; an existing feedback
+       screenshot link (rewritten to the new host) loads.
+11. **R** installs the new dmg over Tudu and Tudu Staging (same bundle ids, so local settings stay), signs in again,
+    and re-adds any MCP clients. **C** rewrites the screenshot links in existing GitHub issues from
+    `api.tudu.ezdev.net` to `api.dotudu.com` (they 404 otherwise).
 
 ### Phase 4: afterwards
 
 12. **C** PR: drop the arm64 build once nothing deploys to the old host (halves image build time).
-13. After a few weeks, the ezdev.net bridge records can go. The old eGain Tudu project stays stopped and untouched for
-    Rohit to remove when he chooses.
+13. The old eGain Tudu project stays stopped and untouched for Rohit to remove when he chooses.
 
 ## Rollback
 
 - Before step 10.1: nothing to undo; production never left the old host and the old names never changed.
-- After cutover: **R** starts the old `tudu-production-app` (its database and secrets were never touched) and points
-  the ezdev.net records back to `100.23.158.43`. Installed apps that already updated point at dotudu.com, so for
-  them **C** reverts PR B and **R** releases again, or dotudu.com is pointed at the old host too (add the domains
-  there). Anything written on the new host after cutover is lost unless dumped and restored back; decide within the
+- After cutover: **R** starts the old `tudu-production-app` (its database, secrets and ezdev.net names were never
+  touched); old installed apps work again at once. Apps already reinstalled point at dotudu.com: either they go back
+  to the previous dmg, or dotudu.com's records are pointed at the old host and the domains added there. Anything written on the new host after cutover is lost unless dumped and restored back; decide within the
   first hour.
 - Images are multi-arch, so the old host can still pull every new tag.
 
@@ -150,10 +146,10 @@ only change at the very end.
 
 - **Downtime**: from 10.1 until the release in 10.4 is deployed, about 15 minutes (the release builds the Mac app
   too). Build PR B's images ahead (rehearsal) to keep it short.
-- **Feedback screenshot links** on existing GitHub issues point at `api.tudu.ezdev.net`; they keep working while the
-  bridge lasts. A one-off script can rewrite them in the issues to `api.dotudu.com` (C, after cutover).
+- **Feedback screenshot links** on existing GitHub issues point at `api.tudu.ezdev.net` and break at cutover until
+  step 11 rewrites them.
 - **Let's Encrypt** on the new host issues certs only after DNS points at it. New names point there from phase 1,
-  so their certs exist before cutover; the bridged ezdev.net names get theirs in the first minute after step 10.5.
+  so their certs exist before cutover.
 - **Shared host**: Tudu now shares 2 vCPU / 8 GB with Infisical and Ganaka. The new stack needs about 1.5-2 GB.
   Memory limits per service (api 512 MB, web 128 MB, mcp 256 MB, Postgres 512 MB, MinIO 256 MB) keep one app from
   starving the others.
@@ -165,26 +161,26 @@ only change at the very end.
 
 New or updated:
 
-| ID      | Kind                                                  | Scenario                                                                                                                                                                                  |
-| ------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C01-U32 | unit (scripts/deploy-runners.mjs check)               | Every image build in deploy-staging.yml and release.yml publishes both `linux/amd64` and `linux/arm64` (manifest merge job present, both platform jobs present).                          |
-| C01-U33 | unit                                                  | A release rehearsal builds both architectures and pushes nothing.                                                                                                                         |
-| MIG-01  | CI (Deploy staging, after merge)                      | Staging deploy on the old arm64 host still green with the multi-arch tags.                                                                                                                |
-| MIG-02  | manual, C                                             | `docker manifest inspect ghcr.io/shimorojune/tudu-api:staging` lists amd64 and arm64.                                                                                                     |
-| MIG-03  | manual, C                                             | New staging at `staging.dotudu.com`: wait-ready + smoke (`packages/e2e` smoke project) green.                                                                                             |
-| MIG-04  | manual, C                                             | After restore: per-table row counts in the new database equal the dump's, `vector` extension present, migrations table at the latest id.                                                  |
-| MIG-05  | manual, C                                             | MinIO bucket object count and total size equal old vs new.                                                                                                                                |
-| MIG-06  | CI (Deploy staging)                                   | First Deploy staging with the new `DOKPLOY_*` secrets deploys to admin.rraj.dev and passes smoke on dotudu.com.                                                                           |
-| MIG-07  | manual, C                                             | After cutover: `https://api.dotudu.com/updates/latest.json` and the bridged `https://api.tudu.ezdev.net/updates/latest.json` both return the new version and resolve to `213.210.21.191`. |
-| MIG-08  | manual, R                                             | An installed Tudu for Mac from before the move updates itself (Check now), then opens dotudu.com; after signing in again it shows existing tasks and notes.                               |
-| MIG-09  | manual, R                                             | Sign-in code mail arrives from `sign-in@mail.dotudu.com` and is not marked spam.                                                                                                          |
-| MIG-10  | manual, C                                             | An existing feedback screenshot link still loads (AUTH_SECRET carried over, storage copied).                                                                                              |
-| MIG-11  | manual, C                                             | `https://mcp.dotudu.com/mcp` answers the MCP handshake, OAuth metadata names `api.dotudu.com` as issuer.                                                                                  |
-| MIG-12  | manual, C                                             | Dokploy backup of the new production Postgres runs and the file lands in R2, non-empty.                                                                                                   |
-| MIG-13  | manual, C                                             | `https://tudu.ezdev.net/anything` and `https://www.dotudu.com/` redirect to `https://dotudu.com/anything`.                                                                                |
-| MIG-14  | CI (Production: release)                              | The cutover release deploys to the new host and passes its smoke test on dotudu.com.                                                                                                      |
-| C01-U34 | unit                                                  | No `tudu.ezdev.net` URL is left in apps, packages, workflows or infra (a repo check, except the bridge comment).                                                                          |
-| C01-U35 | unit (Rust, track.rs)                                 | `Track::Production.web()` / `.endpoint()` and staging's return the dotudu.com URLs; windows.rs allows `https://dotudu.com/*` and refuses `https://tudu.ezdev.net/`.                       |
-| C01-U36 | unit (updates.test.ts, links.test.ts, feedback tests) | Updated to dotudu.com hosts; update feed download URLs use `BASE_URL`.                                                                                                                    |
+| ID      | Kind                                                  | Scenario                                                                                                                                                            |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C01-U32 | unit (scripts/deploy-runners.mjs check)               | Every image build in deploy-staging.yml and release.yml publishes both `linux/amd64` and `linux/arm64` (manifest merge job present, both platform jobs present).    |
+| C01-U33 | unit                                                  | A release rehearsal builds both architectures and pushes nothing.                                                                                                   |
+| MIG-01  | CI (Deploy staging, after merge)                      | Staging deploy on the old arm64 host still green with the multi-arch tags.                                                                                          |
+| MIG-02  | manual, C                                             | `docker manifest inspect ghcr.io/shimorojune/tudu-api:staging` lists amd64 and arm64.                                                                               |
+| MIG-03  | manual, C                                             | New staging at `staging.dotudu.com`: wait-ready + smoke (`packages/e2e` smoke project) green.                                                                       |
+| MIG-04  | manual, C                                             | After restore: per-table row counts in the new database equal the dump's, `vector` extension present, migrations table at the latest id.                            |
+| MIG-05  | manual, C                                             | MinIO bucket object count and total size equal old vs new.                                                                                                          |
+| MIG-06  | CI (Deploy staging)                                   | First Deploy staging with the new `DOKPLOY_*` secrets deploys to admin.rraj.dev and passes smoke on dotudu.com.                                                     |
+| MIG-07  | manual, C                                             | After cutover: `https://api.dotudu.com/updates/latest.json` returns the new version and resolves to `213.210.21.191`.                                               |
+| MIG-08  | manual, R                                             | The new dmg installed over the old Tudu keeps its local settings, opens dotudu.com, and after signing in shows existing tasks and notes; Check now finds no error.  |
+| MIG-09  | manual, R                                             | Sign-in code mail arrives from `sign-in@mail.dotudu.com` and is not marked spam.                                                                                    |
+| MIG-10  | manual, C                                             | An existing feedback screenshot link still loads (AUTH_SECRET carried over, storage copied).                                                                        |
+| MIG-11  | manual, C                                             | `https://mcp.dotudu.com/mcp` answers the MCP handshake, OAuth metadata names `api.dotudu.com` as issuer.                                                            |
+| MIG-12  | manual, C                                             | Dokploy backup of the new production Postgres runs and the file lands in R2, non-empty.                                                                             |
+| MIG-13  | manual, C                                             | `https://www.dotudu.com/anything` redirects to `https://dotudu.com/anything`.                                                                                       |
+| MIG-14  | CI (Production: release)                              | The cutover release deploys to the new host and passes its smoke test on dotudu.com.                                                                                |
+| C01-U34 | unit                                                  | No `tudu.ezdev.net` URL is left in apps, packages, workflows or infra (a repo check).                                                                               |
+| C01-U35 | unit (Rust, track.rs)                                 | `Track::Production.web()` / `.endpoint()` and staging's return the dotudu.com URLs; windows.rs allows `https://dotudu.com/*` and refuses `https://tudu.ezdev.net/`. |
+| C01-U36 | unit (updates.test.ts, links.test.ts, feedback tests) | Updated to dotudu.com hosts; update feed download URLs use `BASE_URL`.                                                                                              |
 
 All automated tests run in CI, not on Rohit's Mac.
