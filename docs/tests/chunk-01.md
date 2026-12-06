@@ -28,7 +28,7 @@ one throwaway database per run; end-to-end tests read sign-in codes from the tes
 | C01-U19 | Playwright image            | The version comes from the lockfile's resolved entry, not the package.json range                                                                                                               |
 | C01-U20 | Hosted deploy runners       | No job in any workflow runs on a self-hosted runner; the repo as it is passes every deploy rule (scripts/deploy-runners.mjs)                                                                   |
 | C01-U21 | Registry images             | Staging and production compose pull ghcr.io/shimorojune/tudu-{api,web,mcp}:<track> with pull_policy: always; a local image, the wrong track or pull_policy: never is named                     |
-| C01-U22 | arm64 images                | Every docker/build-push-action step builds linux/arm64 on an -arm runner                                                                                                                       |
+| C01-U22 | amd64 images                | Every docker/build-push-action step builds linux/amd64 on an amd64 (not -arm) runner, for the host at admin.rraj.dev                                                                           |
 | C01-U23 | Dokploy key behind an env   | A job that reads a DOKPLOY\_ secret declares an environment                                                                                                                                    |
 | C01-U24 | Rehearsal never pushes      | In release.yml the GHCR login is skipped and push is off when REHEARSAL is true                                                                                                                |
 | C01-U25 | Only synced secrets         | A workflow reads only the secrets Infisical syncs and GITHUB_TOKEN; every secret inside a ${{ }} expression is named                                                                           |
@@ -41,6 +41,7 @@ one throwaway database per run; end-to-end tests read sign-in codes from the tes
 | C01-U32 | Fold settle fallback        | A fold with no width transitionend holds the rail's tips for SIDE_FOLD_MAX_MS (400ms) and not longer; expanding mid-fold ends the hold; unmounting mid-fold leaves no timer                    |
 | C01-U33 | No fold, no hold            | Opening already folded and the fixed tablet rail never hold the tips                                                                                                                           |
 | C01-U34 | Fold and column styles      | `.tp-side-folding .tp-tip::after` is opacity 0 with no transition; `.tp-side-custom` is 9px; the rail switcher button is 34px                                                                  |
+| C01-U35 | Old domain gone             | No file under apps, packages, infra or .github names tudu.ezdev.net (Tudu moved to dotudu.com); the net.ezdev.tudu bundle ids stay                                                             |
 
 ## API (`apps/server`)
 

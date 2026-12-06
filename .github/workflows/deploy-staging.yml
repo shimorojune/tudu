@@ -1,6 +1,6 @@
 name: 'Staging: deploy web + API'
 
-# Every master push: the three images built for arm64 (the Dokploy host's architecture) on GitHub's own arm64 runner,
+# Every master push: the three images built for amd64 (the Dokploy host's architecture, admin.rraj.dev) on GitHub's own runner,
 # pushed to GHCR as `staging` and `sha-<sha>`, then Dokploy redeploys infra/staging/compose.yaml, which pulls them.
 # No job runs on our own hardware (docs/plans/hosted-deploy-runners.md).
 
@@ -38,7 +38,7 @@ jobs:
   images:
     name: Image (${{ matrix.image }})
     needs: version
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -64,7 +64,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          platforms: linux/arm64
+          platforms: linux/amd64
           push: true
           tags: |
             ghcr.io/shimorojune/${{ matrix.image }}:staging
@@ -72,7 +72,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/shimorojune/tudu
           # Only the web image reads these; the others ignore them.
           build-args: |
-            VITE_API_URL=https://api.staging.tudu.ezdev.net
+            VITE_API_URL=https://api.staging.dotudu.com
             VITE_TUDU_TRACK=staging
             VITE_TUDU_VERSION=${{ needs.version.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.image }}-staging
@@ -95,7 +95,7 @@ jobs:
         run: node scripts/dokploy-deploy.mjs "$DOKPLOY_COMPOSE_ID" "staging ${{ github.sha }}" infra/staging/compose.yaml
       # The same readiness wait the release uses, so staging exercises production's path.
       - name: Wait until staging is ready
-        run: node scripts/wait-ready.mjs https://staging.tudu.ezdev.net https://api.staging.tudu.ezdev.net
+        run: node scripts/wait-ready.mjs https://app.staging.dotudu.com https://api.staging.dotudu.com
 
   smoke:
     name: Smoke test
@@ -118,6 +118,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm e2e smoke
         env:
-          E2E_BASE_URL: https://staging.tudu.ezdev.net
-          E2E_API_URL: https://api.staging.tudu.ezdev.net
+          E2E_BASE_URL: https://app.staging.dotudu.com
+          E2E_API_URL: https://api.staging.dotudu.com
           CI: 'true'

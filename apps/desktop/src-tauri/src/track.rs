@@ -42,8 +42,8 @@ impl Track {
     /// cookie works as it does in a browser). Tudu Test opens the harness's local web app instead.
     pub fn web(self) -> &'static str {
         match self {
-            Track::Production => "https://tudu.ezdev.net",
-            Track::Staging => "https://staging.tudu.ezdev.net",
+            Track::Production => "https://app.dotudu.com",
+            Track::Staging => "https://app.staging.dotudu.com",
             Track::Test => "http://localhost:5173",
         }
     }
@@ -51,8 +51,8 @@ impl Track {
     /// Where the app asks for a newer version of itself: its own track's API.
     pub fn endpoint(self) -> &'static str {
         match self {
-            Track::Production => "https://api.tudu.ezdev.net/updates/latest.json",
-            Track::Staging => "https://api.staging.tudu.ezdev.net/updates/latest.json",
+            Track::Production => "https://api.dotudu.com/updates/latest.json",
+            Track::Staging => "https://api.staging.dotudu.com/updates/latest.json",
             Track::Test => "http://localhost:3456/updates/latest.json",
         }
     }
@@ -101,14 +101,14 @@ mod tests {
         assert_eq!(Track::Test.name(), "Tudu Test");
         assert_eq!(
             Track::Production.endpoint(),
-            "https://api.tudu.ezdev.net/updates/latest.json"
+            "https://api.dotudu.com/updates/latest.json"
         );
         assert_eq!(
             Track::Staging.endpoint(),
-            "https://api.staging.tudu.ezdev.net/updates/latest.json"
+            "https://api.staging.dotudu.com/updates/latest.json"
         );
         assert!(Track::Test.endpoint().starts_with("http://localhost:"));
-        assert_eq!(Track::Production.web(), "https://tudu.ezdev.net");
-        assert_eq!(Track::Staging.web(), "https://staging.tudu.ezdev.net");
+        assert_eq!(Track::Production.web(), "https://app.dotudu.com");
+        assert_eq!(Track::Staging.web(), "https://app.staging.dotudu.com");
     }
 }

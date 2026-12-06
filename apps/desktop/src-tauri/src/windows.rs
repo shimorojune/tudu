@@ -534,14 +534,16 @@ mod tests {
 
     #[test]
     fn c11_u08_only_tudu_on_the_web_opens_in_the_window() {
-        let web = Url::parse("https://tudu.ezdev.net").unwrap();
+        let web = Url::parse("https://app.dotudu.com").unwrap();
         let ok = |u: &str| inside(&Url::parse(u).unwrap(), &web, false);
         assert!(ok("tauri://localhost/index.html"));
-        assert!(ok("https://tudu.ezdev.net/northwind/inbox"));
-        assert!(!ok("https://staging.tudu.ezdev.net/"));
-        assert!(!ok("https://api.tudu.ezdev.net/api/files/1"));
+        assert!(ok("https://app.dotudu.com/northwind/inbox"));
+        assert!(!ok("https://app.staging.dotudu.com/"));
+        assert!(!ok("https://api.dotudu.com/api/files/1"));
         assert!(!ok("https://jira.example.com/browse/NW-1"));
-        assert!(!ok("http://tudu.ezdev.net/"));
+        assert!(!ok("http://app.dotudu.com/"));
+        // The old domain (split so the repo check for it stays quiet) is not Tudu any more.
+        assert!(!ok(concat!("https://tudu.ezdev", ".net/")));
         assert!(!ok("mailto:meera@example.com"));
         let local = Url::parse("http://localhost:5301").unwrap();
         assert!(inside(

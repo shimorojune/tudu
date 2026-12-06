@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Deploys run on GitHub's own runners and Dokploy pulls the images from GHCR (docs/plans/hosted-deploy-runners.md).
 // `node scripts/deploy-runners.mjs` fails when a workflow or compose file drifts back: a self-hosted job, a local
-// image, an image built for the wrong architecture, Dokploy's key outside an environment, or a rehearsal that pushes.
+// image, an image built for the wrong architecture (amd64, the host at admin.rraj.dev), a URL on the old
+// tudu.ezdev.net domain, Dokploy's key outside an environment, or a rehearsal that pushes.
 // CI secrets live in Infisical, which syncs them into the master-only GitHub environments `staging` and `release`
 // (docs/plans/infisical-secrets.md): a workflow reads only those synced secrets, only in a job in one of those
 // environments, only in a step's own env or with, and never on a rehearsal.
@@ -46,9 +47,9 @@ export function checkWorkflows(workflows) {
         problems.push(`${where}: uses Dokploy secrets without an environment`);
       for (const step of stepsOf(job)) {
         if (!/uses:\s*docker\/build-push-action/.test(step)) continue;
-        if (!/platforms:\s*linux\/arm64\s*$/m.test(step))
-          problems.push(`${where}: image not built for linux/arm64`);
-        if (!/-arm\b/.test(runsOn(job))) problems.push(`${where}: image build not on an arm64 runner`);
+        if (!/platforms:\s*linux\/amd64\s*$/m.test(step))
+          problems.push(`${where}: image not built for linux/amd64`);
+        if (/-arm\b/.test(runsOn(job))) problems.push(`${where}: image build not on an amd64 runner`);
       }
     }
   }
@@ -137,6 +138,37 @@ export function checkCompose(track, compose) {
   return problems;
 }
 
+/** Tudu lives on dotudu.com since Dec 2026; the old tudu.ezdev.net names belong to eGain and no longer answer. */
+export const OLD_DOMAIN = /\btudu\.ezdev\.net\b/;
+
+/** Files that name a host, as { path: text }, checked for the old domain; the bundle ids net.ezdev.tudu stay. */
+export function checkDomain(files) {
+  return Object.entries(files)
+    .filter(([, text]) => OLD_DOMAIN.test(text))
+    .map(([path]) => `${path}: still names tudu.ezdev.net`);
+}
+
+const SKIP = new Set([
+  'node_modules',
+  'dist',
+  'target',
+  'gen',
+  '.turbo',
+  'test-results',
+  'playwright-report',
+]);
+const TEXT = /\.(ts|tsx|js|mjs|cjs|json|ya?ml|rs|toml|html|css|md)$/;
+
+function readTree(root, dir, out) {
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    if (SKIP.has(entry.name)) continue;
+    const path = dir ? `${dir}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) readTree(root, path, out);
+    else if (TEXT.test(entry.name)) out[path] = readFileSync(join(root, path), 'utf8');
+  }
+  return out;
+}
+
 export function checkRepo(root) {
   const dir = join(root, '.github/workflows');
   const workflows = Object.fromEntries(
@@ -150,6 +182,9 @@ export function checkRepo(root) {
     ...checkRehearsal(workflows['release.yml'] ?? ''),
     ...['staging', 'production'].flatMap((t) =>
       checkCompose(t, readFileSync(join(root, `infra/${t}/compose.yaml`), 'utf8')),
+    ),
+    ...checkDomain(
+      ['apps', 'packages', 'infra', '.github'].reduce((out, dir) => readTree(root, dir, out), {}),
     ),
   ];
 }

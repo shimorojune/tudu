@@ -1,5 +1,5 @@
-# Staging, as deployed by Dokploy (project Tudu, environment staging, service tudu-staging-app).
-# Images are built for arm64 on GitHub's runner and pushed to GHCR (public packages) by
+# Staging, as deployed by Dokploy (admin.rraj.dev, project Tudu, environment staging, service tudu-staging-app).
+# Images are built for amd64 on GitHub's runner and pushed to GHCR (public packages) by
 # .github/workflows/deploy-staging.yml; every deploy pulls the moving `staging` tag. To roll back, point `staging` at
 # an older `sha-<sha>` with the Roll back workflow (docs/release.md). Each ${VAR} comes from Dokploy's env, which references
 # Infisical through Dokploy's vault provider (docs/release.md step 3): change a secret in Infisical, then Deploy.
@@ -7,19 +7,20 @@ services:
   api:
     image: ghcr.io/shimorojune/tudu-api:staging
     pull_policy: always
+    mem_limit: 512m
     environment:
       NODE_ENV: production
       PORT: '3456'
       DATABASE_URL: ${DATABASE_URL}
       AUTH_SECRET: ${AUTH_SECRET}
-      BASE_URL: https://api.staging.tudu.ezdev.net
+      BASE_URL: https://api.staging.dotudu.com
       # The MCP server below (AI access): OAuth tokens are issued for it alone, and Settings shows it.
-      MCP_URL: https://mcp.staging.tudu.ezdev.net/mcp
+      MCP_URL: https://mcp.staging.dotudu.com/mcp
       # The macOS app opens the web site in its windows, so the web's origin is the only one.
-      CORS_ORIGINS: https://staging.tudu.ezdev.net
+      CORS_ORIGINS: https://app.staging.dotudu.com
       EMAIL_TRANSPORT: resend
       RESEND_API_KEY: ${RESEND_API_KEY}
-      EMAIL_FROM: Tudu <sign-in@mail.tudu.ezdev.net>
+      EMAIL_FROM: Tudu <auth@mail.dotudu.com>
       # Send feedback mails each report here (a plain value in Dokploy's environment); empty saves reports without mail.
       FEEDBACK_TO: ${FEEDBACK_TO:-}
       # Each report also becomes a public issue with this fine-grained token; empty means email only.
@@ -30,7 +31,7 @@ services:
       S3_BUCKET: tudu-staging
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
-      # The fake Jira at https://api.staging.tudu.ezdev.net/demo-jira (tokens good-…), for review without a real one.
+      # The fake Jira at https://api.staging.dotudu.com/demo-jira (tokens good-…), for review without a real one.
       DEMO_JIRA: '1'
       # Tudu Staging updates itself from the rolling `staging` pre-release (.github/workflows/desktop-staging.yml).
       # The token reads the private repository's releases (fine-grained, Contents: read on shimorojune/tudu).
@@ -42,18 +43,20 @@ services:
   web:
     image: ghcr.io/shimorojune/tudu-web:staging
     pull_policy: always
+    mem_limit: 128m
     networks:
       - dokploy-network
     restart: unless-stopped
-  # Tudu's MCP server (apps/mcp), at https://mcp.staging.tudu.ezdev.net. It keeps no data and calls the API by its public
+  # Tudu's MCP server (apps/mcp), at https://mcp.staging.dotudu.com. It keeps no data and calls the API by its public
   # address with each caller's own key or app token.
   mcp:
     image: ghcr.io/shimorojune/tudu-mcp:staging
     pull_policy: always
+    mem_limit: 256m
     environment:
-      TUDU_API_URL: https://api.staging.tudu.ezdev.net
-      TUDU_ISSUER: https://api.staging.tudu.ezdev.net/api/auth
-      MCP_URL: https://mcp.staging.tudu.ezdev.net/mcp
+      TUDU_API_URL: https://api.staging.dotudu.com
+      TUDU_ISSUER: https://api.staging.dotudu.com/api/auth
+      MCP_URL: https://mcp.staging.dotudu.com/mcp
       TUDU_TIME_ZONE: ${TUDU_TIME_ZONE:-Asia/Kolkata}
     networks:
       - dokploy-network

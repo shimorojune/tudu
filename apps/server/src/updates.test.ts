@@ -36,7 +36,7 @@ function feed(o: Partial<FeedOptions> & Pick<FeedOptions, 'fetch'>) {
     repo: 'eGainDev/tudu',
     token: 'ghp_test',
     api: 'https://gh.test',
-    base: 'https://api.tudu.ezdev.net',
+    base: 'https://api.dotudu.com',
     ...o,
   });
 }
@@ -56,11 +56,11 @@ describe('The update feed (chunk 11)', () => {
       platforms: {
         'darwin-aarch64': {
           signature: SIG,
-          url: 'https://api.tudu.ezdev.net/updates/download/Tudu.app.tar.gz',
+          url: 'https://api.dotudu.com/updates/download/Tudu.app.tar.gz',
         },
         'darwin-aarch64-app': {
           signature: SIG,
-          url: 'https://api.tudu.ezdev.net/updates/download/Tudu.app.tar.gz',
+          url: 'https://api.dotudu.com/updates/download/Tudu.app.tar.gz',
         },
       },
     });
@@ -86,11 +86,11 @@ describe('The update feed (chunk 11)', () => {
         }),
       '/assets/2': () => new Response(SIG),
     });
-    const staging = feed({ track: 'staging', fetch: st.f, base: 'https://api.staging.tudu.ezdev.net/' });
+    const staging = feed({ track: 'staging', fetch: st.f, base: 'https://api.staging.dotudu.com/' });
     const m = await staging.manifest();
     expect(m.version).toBe('0.38.1-staging.140');
     expect(m.platforms['darwin-aarch64']!.url).toBe(
-      'https://api.staging.tudu.ezdev.net/updates/download/Tudu.app.tar.gz',
+      'https://api.staging.dotudu.com/updates/download/Tudu.app.tar.gz',
     );
     expect(st.seen[0]).toBe('/repos/eGainDev/tudu/releases/tags/staging');
 

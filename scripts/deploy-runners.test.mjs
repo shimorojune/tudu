@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { checkCompose, checkRehearsal, checkRepo, checkSecrets, checkWorkflows } from './deploy-runners.mjs';
+import {
+  checkCompose,
+  checkDomain,
+  checkRehearsal,
+  checkRepo,
+  checkSecrets,
+  checkWorkflows,
+} from './deploy-runners.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 
-const build = (runsOn, platform = 'linux/arm64') =>
+const build = (runsOn, platform = 'linux/amd64') =>
   `jobs:\n  images:\n    runs-on: ${runsOn}\n    steps:\n      - uses: docker/build-push-action@v6\n        with:\n          platforms: ${platform}\n`;
 
 const compose = (track, policy = 'always', image = 'tudu-api') =>
@@ -16,7 +23,7 @@ const compose = (track, policy = 'always', image = 'tudu-api') =>
     .join('');
 
 describe('scripts/deploy-runners', () => {
-  it('C01-U20 the repo as it is: no self-hosted job, registry images, arm64 builds, synced secrets behind environments', () => {
+  it('C01-U20 the repo as it is: no self-hosted job, registry images, amd64 builds, synced secrets behind environments, no old domain', () => {
     expect(checkRepo(ROOT)).toEqual([]);
   });
 
@@ -40,14 +47,29 @@ describe('scripts/deploy-runners', () => {
     );
   });
 
-  it('C01-U22 an image build must be linux/arm64 on an arm64 runner', () => {
-    expect(checkWorkflows({ 'a.yml': build('ubuntu-24.04-arm') })).toEqual([]);
-    expect(checkWorkflows({ 'a.yml': build('ubuntu-latest') })).toEqual([
-      'a.yml › images: image build not on an arm64 runner',
+  it('C01-U22 an image build must be linux/amd64 on an amd64 runner', () => {
+    expect(checkWorkflows({ 'a.yml': build('ubuntu-24.04') })).toEqual([]);
+    expect(checkWorkflows({ 'a.yml': build('ubuntu-24.04-arm') })).toEqual([
+      'a.yml › images: image build not on an amd64 runner',
     ]);
-    expect(checkWorkflows({ 'a.yml': build('ubuntu-24.04-arm', 'linux/amd64') })).toEqual([
-      'a.yml › images: image not built for linux/arm64',
+    expect(checkWorkflows({ 'a.yml': build('ubuntu-24.04', 'linux/arm64') })).toEqual([
+      'a.yml › images: image not built for linux/amd64',
     ]);
+  });
+
+  it('C01-U35 a URL on the old tudu.ezdev.net domain is named; the net.ezdev.tudu bundle ids are not', () => {
+    expect(
+      checkDomain({
+        'a.ts': "const web = 'https://app.dotudu.com';",
+        'b.json': '{ "identifier": "net.ezdev.tudu.staging" }',
+      }),
+    ).toEqual([]);
+    expect(
+      checkDomain({
+        'c.rs': 'Track::Production => "https://tudu.ezdev.net",',
+        'd.yml': 'BASE_URL: https://api.staging.tudu.ezdev.net',
+      }),
+    ).toEqual(['c.rs: still names tudu.ezdev.net', 'd.yml: still names tudu.ezdev.net']);
   });
 
   it('C01-U23 Dokploy secrets only in a job with an environment', () => {

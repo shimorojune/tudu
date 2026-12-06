@@ -2,7 +2,7 @@ name: 'Production: release'
 
 # A release, by hand: the next version from the conventional commits (semantic-release: tag tudu-X, the changelog,
 # a draft GitHub release), Tudu for macOS built against production and signed for the updater, its dmg, update bundle
-# and signature on the release, the production images built on GitHub's arm64 runner, pushed to GHCR and deployed by
+# and signature on the release, the production images built for amd64 on GitHub's runner, pushed to GHCR and deployed by
 # Dokploy, then the release published (only then does the update feed offer it).
 #
 # Rehearsal (every pull request that touches the release path, or by hand with `rehearsal`): everything up to
@@ -154,12 +154,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "tudu-${{ needs.version.outputs.version }}" dist/*.dmg dist/Tudu.app.tar.gz dist/Tudu.app.tar.gz.sig --clobber
 
-  # Built on GitHub's arm64 runner for the arm64 Dokploy host. A rehearsal only builds: no registry login, no push,
+  # Built for amd64, the Dokploy host's architecture (admin.rraj.dev). A rehearsal only builds: no registry login, no push,
   # no secrets. A release pushes `production`, `sha-<sha>` and `v<version>` to GHCR.
   images:
     name: 'Image (${{ matrix.image }})'
     needs: version
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -188,7 +188,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          platforms: linux/arm64
+          platforms: linux/amd64
           push: ${{ env.REHEARSAL != 'true' }}
           tags: |
             ghcr.io/shimorojune/${{ matrix.image }}:production
@@ -197,7 +197,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/shimorojune/tudu
           # Only the web image reads these; the others ignore them.
           build-args: |
-            VITE_API_URL=https://api.tudu.ezdev.net
+            VITE_API_URL=https://api.dotudu.com
             VITE_TUDU_TRACK=production
             VITE_TUDU_VERSION=${{ needs.version.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.image }}-production
@@ -226,7 +226,7 @@ jobs:
         run: node scripts/dokploy-deploy.mjs "$DOKPLOY_COMPOSE_ID" "release ${{ needs.version.outputs.version }}" infra/production/compose.yaml
       # Web and API both, several passes in a row: Dokploy reports done while the containers are still swapping.
       - name: Wait until production is ready
-        run: node scripts/wait-ready.mjs https://tudu.ezdev.net https://api.tudu.ezdev.net
+        run: node scripts/wait-ready.mjs https://app.dotudu.com https://api.dotudu.com
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -234,8 +234,8 @@ jobs:
       - name: Smoke test production
         run: pnpm e2e smoke
         env:
-          E2E_BASE_URL: https://tudu.ezdev.net
-          E2E_API_URL: https://api.tudu.ezdev.net
+          E2E_BASE_URL: https://app.dotudu.com
+          E2E_API_URL: https://api.dotudu.com
           CI: 'true'
 
   publish:
@@ -251,7 +251,7 @@ jobs:
       - name: The feed offers it
         run: |
           for i in $(seq 1 20); do
-            V=$(curl -fsS https://api.tudu.ezdev.net/updates/latest.json | jq -r .version || true)
+            V=$(curl -fsS https://api.dotudu.com/updates/latest.json | jq -r .version || true)
             if [ "$V" = "${{ needs.version.outputs.version }}" ]; then echo "feed: $V"; exit 0; fi
             sleep 30
           done

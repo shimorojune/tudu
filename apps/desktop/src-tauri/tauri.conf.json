@@ -19,7 +19,7 @@
           "description": "Tudu on the web, in the app's windows: the app's own commands, and dragging the window by the top bar (and the note window by its bar).",
           "windows": ["main", "floating", "menubar", "note"],
           "remote": {
-            "urls": ["https://tudu.ezdev.net/*"]
+            "urls": ["https://app.dotudu.com/*"]
           },
           "permissions": [
             "core:default",
@@ -86,7 +86,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI4ODYyNjhBNzkzNkQ1NUUKUldSZTFUWjVpaWFHS01UckxLVVZkYjVTcFFBTDk3Yzl0V1NzY3RlVllnRDlrY2dad2JWS0ovLzEK",
-      "endpoints": ["https://api.tudu.ezdev.net/updates/latest.json"]
+      "endpoints": ["https://api.dotudu.com/updates/latest.json"]
     }
   }
 }

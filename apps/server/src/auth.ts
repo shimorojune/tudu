@@ -9,7 +9,7 @@ import { schema } from '@tudu/db';
 
 export interface AuthDeps {
   db: Db;
-  /** The API's public origin, e.g. https://api.tudu.ezdev.net. */
+  /** The API's public origin, e.g. https://api.dotudu.com. */
   baseUrl: string;
   secret: string;
   /** Origins allowed to call the API with cookies: the web app and the desktop app. */
