@@ -57,7 +57,7 @@ Rohit bought `dotudu.com` (Cloudflare DNS). Tudu moves to it together with the h
 | Web         | `app.dotudu.com` (apex + `www` redirect here) | `app.staging.dotudu.com` |
 | API         | `api.dotudu.com`                              | `api.staging.dotudu.com` |
 | MCP         | `mcp.dotudu.com`                              | `mcp.staging.dotudu.com` |
-| Mail sender | `sign-in@mail.dotudu.com` (new Resend domain) | same                     |
+| Mail sender | `auth@mail.dotudu.com` (new Resend domain)    | same                     |
 
 - Cloudflare records for these are **DNS only** (grey cloud): Dokploy's Let's Encrypt issues the certs, and the
   live `/api/events` stream is not cut by Cloudflare's proxy timeout. The parking `A` record on the apex and the
@@ -157,7 +157,7 @@ New or updated:
 | MIG-06  | CI (Deploy staging)                                   | First Deploy staging with the new `DOKPLOY_*` secrets deploys to admin.rraj.dev and passes smoke on dotudu.com.                                                         |
 | MIG-07  | manual, C                                             | After step 9: `https://api.dotudu.com/updates/latest.json` returns the new version and resolves to `213.210.21.191`.                                                    |
 | MIG-08  | manual, R                                             | The new dmg installed over the old Tudu opens app.dotudu.com, signs up, creates a task and a note; Check now finds no error.                                            |
-| MIG-09  | manual, R                                             | Sign-in code mail arrives from `sign-in@mail.dotudu.com` and is not marked spam.                                                                                        |
+| MIG-09  | manual, R                                             | Sign-in code mail arrives from `auth@mail.dotudu.com` and is not marked spam.                                                                                           |
 | MIG-11  | manual, C                                             | `https://mcp.dotudu.com/mcp` answers the MCP handshake, OAuth metadata names `api.dotudu.com` as issuer.                                                                |
 | MIG-12  | manual, C                                             | Dokploy backup of the new production Postgres runs and the file lands in R2, non-empty.                                                                                 |
 | MIG-13  | manual, C                                             | `https://dotudu.com/` and `https://www.dotudu.com/` redirect to `https://app.dotudu.com/` (until a landing page exists).                                                |
