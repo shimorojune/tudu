@@ -4,9 +4,6 @@ Status: phase plan, 6 Dec 2026, awaiting Rohit's approval of the phasing. No can
 still goes through the project workflow on its own: canvas draft, Rohit approves, proposal with test scenarios in
 `docs/plans`, Rohit approves, then build.
 
-This replaces one line of `docs/rewrite/plan.md` ("Phone and tablet are the responsive web app ... No native app, no
-push") once Phase 1 ships.
-
 ## 1. Why native, and what "native" means here
 
 The phone today is the responsive web app. It cannot do what Rohit wants next: a voice assistant, a PA that messages
